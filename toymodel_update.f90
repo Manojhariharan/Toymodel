@@ -60,13 +60,13 @@ program toymodel_v1
     !---------------------------------------------------------------------------!
     ! Soil layer depth and thickness (mm)
     !---------------------------------------------------------------------------!
-    real(dp), dimension(nlayers+1) :: z_interface = [0.0_dp, 45.0_dp, 91.0_dp, &              
+    real(dp), dimension(nlayers+1) :: z_interface = [0.0_dp, 45.0_dp, 91.0_dp, &
         166.0_dp, 289.0_dp, 493.0_dp, 829.0_dp, 1383.0_dp, 2296.0_dp, 9999.0_dp]                ! Layer interfaces
     real(dp), dimension(nlayers)   :: dz                                                        ! Layer thicknesses (computed from interfaces)
 
     !---------------------------------------------------------------------------!
     ! State variables and fluxes
-    !---------------------------------------------------------------------------!																															 
+    !---------------------------------------------------------------------------!
     real(dp), dimension(nlayers) :: litter_struct_lig, litter_struct_cel, litter_metabolic      ! Litter pools per layer (kg C/m2)
     real(dp), dimension(nlayers) :: SOM_fast, SOM_slow, SOM_passive                             ! Fast/slow/passive SOM pools (kg C/m2)
     real(dp), dimension(nlayers) :: decomp_fast, decomp_slow, decomp_passive                    ! Decomposition fluxes (kg C/m2/year)
@@ -112,7 +112,7 @@ program toymodel_v1
     open(unit=unit_out, file=outfile, status='replace', action='write')                         ! Open diagnostics output file for writing
     open(unit=unit_layer, file=layerfile, status='replace', action='write')                     ! Open pool output file for writing
 
-    write(unit_out,'(a)') 'Year,' // 'SOMf_L1,SOMf_L2,SOMf_L3,SOMf_L4,' // &    
+    write(unit_out,'(a)') 'Year,' // 'SOMf_L1,SOMf_L2,SOMf_L3,SOMf_L4,' // &
         'SOMf_L5,SOMf_L6,SOMf_L7,SOMf_L8,SOMf_L9,SOMs_L1,SOMs_L2,' // &
         'SOMs_L3,SOMs_L4,SOMs_L5,SOMs_L6,SOMs_L7,SOMs_L8,SOMs_L9,' // &
         'SOMp_L1,SOMp_L2,SOMp_L3,SOMp_L4,SOMp_L5,SOMp_L6,SOMp_L7,' // &
@@ -145,7 +145,7 @@ program toymodel_v1
     !---------------------------------------------------------------------------!
     if (z_interface(nlayers+1) > 9999.0_dp) then
         write(*,*) 'Warning: Bottom layer interface exceeds 9 m; check boundary condition'
-    
+
     end if
 
     !---------------------------------------------------------------------------!
@@ -189,7 +189,7 @@ program toymodel_v1
                 ! Partition litter input into structural and metabolic pools
                 !---------------------------------------------------------------!
                 if (ilayer == 1) then
-                    
+
                     !-----------------------------------------------------------!
                     ! Surface litter decomposition logic (surface microbes)
                     !-----------------------------------------------------------!
@@ -203,7 +203,6 @@ program toymodel_v1
                         Fm * litter_input_layer                                                 ! Metabolic input
 
                 else
-                    
                     !-----------------------------------------------------------!
                     ! Root litter decomposition logic (soil microbes)
                     !-----------------------------------------------------------!
@@ -215,15 +214,18 @@ program toymodel_v1
 
                     litter_metabolic(ilayer)  = litter_metabolic(ilayer) + &
                         Fm * litter_input_layer                                                 ! Metabolic input
-                
                 end if
+
+                ! Record the mass being input into the system
+                input_mass = input_mass + litter_struct_lig(ilayer) &
+                      & + litter_struct_cel(ilayer) + litter_metabolic(ilayer)
 
                 !---------------------------------------------------------------!
                 ! Step 1: Structural lignin decomposition -> slow pool
                 !---------------------------------------------------------------!
                 decomp_struct_lig(ilayer) = EM * k_struct * LC * litter_struct_lig(ilayer)      ! Structural lignin litter decay rate (kg C/m2/year)
                 resp_struct_lig(ilayer)   = fCO2_struct_lig * decomp_struct_lig(ilayer)         ! Respiration from structural lignin decay (kg C/m2/year)
-                
+
                 SOM_slow(ilayer) = SOM_slow(ilayer) + (1.0_dp - fCO2_struct_lig) * &
                     decomp_struct_lig(ilayer)                                                   ! Transfer to slow pool (non-respired fraction)
 
@@ -235,10 +237,10 @@ program toymodel_v1
                 !---------------------------------------------------------------!
                 decomp_struct_cel(ilayer) = EM * k_struct * LC * litter_struct_cel(ilayer)      ! Structural cellulose litter decay rate (kg C/m2/year)
                 resp_struct_cel(ilayer)   = fCO2_struct_cel * decomp_struct_cel(ilayer)         ! Respiration from structural cellulose decay (kg C/m2/year)
-                
+
                 SOM_fast(ilayer) = SOM_fast(ilayer) + (1.0_dp - fCO2_struct_cel) * &
                     decomp_struct_cel(ilayer)                                                   ! Transfer to fast pool (non-respired fraction)
-                
+
                 litter_struct_cel(ilayer) = litter_struct_cel(ilayer) - &
                     decomp_struct_cel(ilayer)                                                   ! Update structural cellulose pool after decay
 
@@ -247,7 +249,7 @@ program toymodel_v1
                 !---------------------------------------------------------------!
                 decomp_metabolic(ilayer) = EM * k_metabolic * litter_metabolic(ilayer)          ! Metabolic litter decay rate (kg C/m2/year)
                 resp_metabolic(ilayer)   = fCO2_metabolic * decomp_metabolic(ilayer)            ! Respiration from metabolic decay (kg C/m2/year)
-                
+
                 SOM_fast(ilayer) = SOM_fast(ilayer) + (1.0_dp - fCO2_metabolic) * &
                     decomp_metabolic(ilayer)                                                    ! Transfer to fast pool (non-respired fraction)
 
@@ -263,12 +265,12 @@ program toymodel_v1
                 resp_fast(ilayer)   = fCO2_fast * decomp_fast(ilayer)                           ! Fast pool respiration (kg C/m2)
                 resp_slow(ilayer)   = fCO2_slow * decomp_slow(ilayer)                           ! Slow pool respiration (kg C/m2)
                 resp_passive(ilayer)  = fCO2_passive * decomp_passive(ilayer)                   ! Passive pool respiration (kg C/m2)
-				
+
 				!---------------------------------------------------------------!
                 ! Step 5: Define decomposition-based carbon transfers between pools
                 !---------------------------------------------------------------!
                 if (ilayer == 1) then
-                    
+
                     !-----------------------------------------------------------!
                     ! Surface layer logic (original)
                     !-----------------------------------------------------------!
@@ -279,7 +281,7 @@ program toymodel_v1
                     fast_to_passive = 0.0_dp                                                    ! No CAP transfer in surface layer
 
                 else
-                    
+
                     !-----------------------------------------------------------!
                     ! Root layer logic (CENTURY-style)
                     !-----------------------------------------------------------!
@@ -293,15 +295,15 @@ program toymodel_v1
 
                 !---------------------------------------------------------------!
                 ! Step 6: Advance SOM pools based on gain and loss fluxes
-                !---------------------------------------------------------------!			
-				fast_gain = slow_to_fast 					   								   ! Fast pool gains         
-                
+                !---------------------------------------------------------------!
+				fast_gain = slow_to_fast 					   								   ! Fast pool gains
+
 				!if (ilayer > 1) then
                 !    fast_gain = fast_gain + (1.0_dp - fCO2_struct_cel) * decomp_struct_cel(ilayer) + &
                 !        (1.0_dp - fCO2_metabolic)   * decomp_metabolic(ilayer)
-                
+
                 !end if
-                				
+
 				fast_lose = decomp_fast(ilayer)                                                ! Fast pool total outflow
 
                 slow_gain = fast_to_slow + passive_to_slow 				                       ! Slow pool gains
@@ -342,7 +344,7 @@ program toymodel_v1
                 SOM_delta = SOM_want - SOM_current                                              ! Net deficit or excess in current layer
 
                 if (SOM_delta > 0.0_dp .and. SOM_below > 0.0_dp) then
-                    
+
                     !-----------------------------------------------------------!
                     ! Case 1: Upward SOM movement (deficit in current layer)
                     !-----------------------------------------------------------!
@@ -445,9 +447,9 @@ program toymodel_v1
                             write(*,'(a,f12.5)') '  L', real(ilayer+1, dp), '  Passive = ', SOM_passive(ilayer+1)
                             write(*,'(a,f12.5)') '  L', real(ilayer+1, dp), '  Ratio   = ', SOM_slow(ilayer+1)/SOM_passive(ilayer+1)
                         end if
-                    
+
                     end if
-                
+
                 end if
 
             end do                                                                            ! End of ratio diagnostics per layer
@@ -473,7 +475,7 @@ program toymodel_v1
                 merge(SOM_fast(ilayer)/SOM_slow(ilayer), 0.0_dp, SOM_slow(ilayer) > 0.0_dp), &
                 merge(SOM_slow(ilayer)/SOM_passive(ilayer), 0.0_dp, SOM_passive(ilayer) > 0.0_dp), &
                 merge(SOM_fast(ilayer)/SOM_passive(ilayer), 0.0_dp, SOM_passive(ilayer) > 0.0_dp)
-        
+
         end do
 
     end do                                                                                      ! End of year loop
@@ -484,15 +486,15 @@ program toymodel_v1
     write(*,*)
     do ilayer = 1, nlayers                                                                      ! Depth of SOM in layer i (mm)
         write(*,'(a,i1,a,f12.5,a)') ' Layer ', ilayer, ' depth   : ', &
-            (SOM_fast(ilayer)+SOM_slow(ilayer)+SOM_passive(ilayer))/rho_SOM * 1000.0_dp, ' mm'        
-    
+            (SOM_fast(ilayer)+SOM_slow(ilayer)+SOM_passive(ilayer))/rho_SOM * 1000.0_dp, ' mm'
+
     end do
 
     write(*,*)
     write(*,'(a,f12.5,a)') ' Total SOM depth : ', final_depth, ' mm'                            ! SOM column depth (mm)
     write(*,'(a,f12.5,a)') ' Total SOM       : ', sum(SOM_fast(:) + SOM_slow(:) &
         + SOM_passive(:)), ' kg C/m2'                                                           ! Total SOM stock across all layers (kg C/m2)
-    
+
     write(*,*)
 
     close(unit_out)                                                                             ! Close output file
@@ -500,4 +502,4 @@ program toymodel_v1
     write(*,*) 'Simulation complete. Results saved to ', outfile
 
 end program toymodel_v1
-!===============================================================================!				
+!===============================================================================!

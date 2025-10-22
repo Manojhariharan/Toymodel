@@ -88,6 +88,7 @@ program toymodel_v1
     real(dp) :: slow_gain, slow_lose                                                            ! Transfer between slow SOM pool decomposition
     real(dp) :: passive_gain, passive_lose                                                      ! Transfer between passive SOM pool decomposition
     real(dp) :: total_thickness                                                                 ! Total soil profile thickness (mm)
+    real(dp) :: input_mass                                                                      ! Total input mass (e.g., from surface/root litter)
 
     !---------------------------------------------------------------------------!
     ! Loop counters
@@ -157,6 +158,7 @@ program toymodel_v1
             !-------------------------------------------------------------------!
             ! Mass at start: SOM total plus expected input
             !-------------------------------------------------------------------!
+            input_mass = 0
             mass_start = sum(SOM_fast(:)) + sum(SOM_slow(:)) + sum(SOM_passive(:)) + &
                          sum(litter_struct_lig(:)) + sum(litter_struct_cel(:)) + &
                          sum(litter_metabolic(:))												! Total C before update (kg C/m2)
@@ -390,20 +392,20 @@ program toymodel_v1
             mass_end = sum(SOM_fast(:)) + sum(SOM_slow(:)) + sum(SOM_passive(:)) + &
                 sum(litter_struct_lig(:)) + sum(litter_struct_cel(:)) + &
                 sum(litter_metabolic(:))                                                        ! Total C after update (kg C/m2)
-			
-			mass_error = abs(mass_end - mass_start)												! Error magnitude
-			
+
+           mass_error = abs(mass_end - mass_start - input_mass + resp_total)												! Error magnitude
+
             if (mass_error > eps) then
                 write(*,'(a,i5)') 'Mass conservation error at year: ', kyr
-                write(*,'(a,f12.5)') 'Start mass  = ', mass_start
-				write(*,'(a,f12.5)') 'Input       = ', input_rate
-				write(*,'(a,f12.5)') 'Respired    = ', resp_total
-                write(*,'(a,f12.5)') 'End mass    = ', mass_end
-                write(*,'(a,f12.5)') 'Difference  = ', mass_error
-				stop 'Mass not conserved'
-            
+                write(*,'(a,f12.5)') 'Start mass  =  ', mass_start
+                write(*,'(a,f12.5)') 'Input       = +', input_mass
+                write(*,'(a,f12.5)') 'Respired    = -', resp_total
+                write(*,'(a,f12.5)') 'End mass    =  ', mass_end
+                write(*,'(a,f12.5)') 'Difference  =  ', mass_error
+                stop 'Mass not conserved'
+
             end if
-	
+
             !-------------------------------------------------------------------!
             ! Unrealistic fast/slow ratio divergence diagnostic check
             !-------------------------------------------------------------------!
@@ -422,11 +424,11 @@ program toymodel_v1
                             write(*,'(a,f12.5)') '  L', real(ilayer+1, dp), '  Fast = ', SOM_fast(ilayer+1)
                             write(*,'(a,f12.5)') '  L', real(ilayer+1, dp), '  Slow = ', SOM_slow(ilayer+1)
                             write(*,'(a,f12.5)') '  L', real(ilayer+1, dp), '  Ratio = ', SOM_fast(ilayer+1)/SOM_slow(ilayer+1)
-                
+
                         end if
-                    
+
                     end if
-                
+
                 end if
 
                 !---------------------------------------------------------------!
